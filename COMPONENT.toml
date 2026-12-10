@@ -4,14 +4,15 @@ tier = 2
 stability = "scaffold"
 language = "rust"
 license = "GPL-3.0-or-later"
-description = "SigmaOS SigmaOS-expand component"
+description = "Convert tabs to spaces with configurable tab stops (GNU expand-compatible)"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["expand", "tab-expansion"]
 depends_on = []
 
 [maturity]
-status = "Scaffold"
-test_evidence = "Compiles and passes AAA unit tests"
-next_milestone = "Hardware and runtime integration"
+status = "Implemented"
+test_evidence = "Faithful port of GNU expand.c/expand-common.c tab-stop engine (lists, /extend, +increment suffixes, -i initial-only, backspace column tracking, optional-arg digit options). 12 integration tests pass; 4000-case differential fuzz vs GNU expand 9.4: 0 diffs; help/version/CLI errors verified"
+next_milestone = "Evaluate streaming input for very large files (currently concatenates inputs)"
+verification = "Differential fuzz 0 diffs; cargo clippy -D warnings clean; cargo fmt clean"

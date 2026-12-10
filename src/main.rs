@@ -1,14 +1,230 @@
-//! SigmaOS-expand — thin CLI entry point.
-//!
-//! The library lives in `src/lib.rs`; this binary only wires argv/stdout.
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! expand — thin CLI entry point.
 
-use sigmaos_expand_lib::{Component, ComponentLifecycle};
+#![forbid(unsafe_code)]
+
+use sigmaos_expand::{expand, TabError, TabStops};
+use std::env;
+use std::fs;
+use std::io::{self, Read, Write};
+
+const HELP_BODY: &str = "Convert tabs in each FILE to spaces, writing to standard output.\n\nWith no FILE, or when FILE is -, read standard input.\n\nMandatory arguments to long options are mandatory for short options too.\n  -i, --initial    do not convert tabs after non blanks\n  -t, --tabs=N     have tabs N characters apart, not 8\n  -t, --tabs=LIST  use comma separated list of tab positions.\n                     The last specified position can be prefixed with '/'\n                     to specify a tab size to use after the last\n                     explicitly specified tab stop.  Also a prefix of '+'\n                     can be used to align remaining tab stops relative to\n                     the last specified tab stop instead of the first column\n      --help        display this help and exit\n      --version     output version information and exit\n\nGNU coreutils online help: <https://www.gnu.org/software/coreutils/>\nFull documentation <https://www.gnu.org/software/coreutils/expand>\nor available locally via: info '(coreutils) expand invocation'\n";
+
+const VERSION: &str = "expand (GNU coreutils) 9.4\nCopyright (C) 2023 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by David MacKenzie.\n";
+
+fn io_errmsg(e: &io::Error) -> String {
+    let s = e.to_string();
+    if let Some(idx) = s.rfind(" (os error ") {
+        s[..idx].to_string()
+    } else {
+        s
+    }
+}
+
+fn tab_err(prog: &str, e: &TabError) -> ! {
+    eprintln!("{}: {}", prog, e);
+    std::process::exit(1);
+}
+
+fn usage_err(prog: &str) -> ! {
+    eprintln!("Try '{} --help' for more information.", prog);
+    std::process::exit(1);
+}
+
+fn resolve_long(name: &str) -> Option<&'static str> {
+    const OPTS: [&str; 4] = ["tabs", "initial", "help", "version"];
+    let mut found = None;
+    for o in OPTS {
+        if o == name {
+            return Some(o);
+        }
+        if !name.is_empty() && o.starts_with(name) {
+            if found.is_some() {
+                return None;
+            }
+            found = Some(o);
+        }
+    }
+    found
+}
 
 fn main() {
-    let mut component = Component::new();
-    if let Err(e) = component.init().and_then(|_| component.run()) {
-        eprintln!("SigmaOS-expand: {e}");
-        std::process::exit(1);
+    let prog = env::args().next().unwrap_or_else(|| "expand".into());
+    let args: Vec<String> = env::args().skip(1).collect();
+    let mut stops = TabStops::new();
+    let mut initial_only = false;
+    let mut files: Vec<String> = Vec::new();
+    let mut options_done = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].clone();
+        if options_done || !a.starts_with('-') || a == "-" {
+            files.push(a);
+        } else if a == "--" {
+            options_done = true;
+        } else if let Some(long) = a.strip_prefix("--") {
+            if let Some(eq) = long.find('=') {
+                let (name, val) = long.split_at(eq);
+                match resolve_long(name) {
+                    Some("tabs") => {
+                        if let Err(e) = stops.parse(&val[1..]) {
+                            tab_err(&prog, &e);
+                        }
+                    }
+                    Some(canon) => {
+                        eprintln!("{}: option '--{}' doesn't allow an argument", prog, canon);
+                        usage_err(&prog);
+                    }
+                    None => {
+                        eprintln!("{}: unrecognized option '--{}'", prog, long);
+                        usage_err(&prog);
+                    }
+                }
+            } else {
+                match resolve_long(long) {
+                    Some("initial") => initial_only = true,
+                    Some("tabs") => {
+                        i += 1;
+                        if i >= args.len() {
+                            eprintln!("{}: option '--tabs' requires an argument", prog);
+                            usage_err(&prog);
+                        }
+                        if let Err(e) = stops.parse(&args[i]) {
+                            tab_err(&prog, &e);
+                        }
+                    }
+                    Some("help") => {
+                        print!("Usage: {} [OPTION]... [FILE]...\n{}", prog, HELP_BODY);
+                        return;
+                    }
+                    Some("version") => {
+                        print!("{}", VERSION);
+                        return;
+                    }
+                    Some(_) => unreachable!(),
+                    None => {
+                        eprintln!("{}: unrecognized option '--{}'", prog, long);
+                        usage_err(&prog);
+                    }
+                }
+            }
+        } else {
+            // short options; digits are 0::..9:: optional-arg options:
+            // "-45" means option '4' with optarg "5" -> parse "45".
+            let chars: Vec<char> = a[1..].chars().collect();
+            let mut j = 0;
+            while j < chars.len() {
+                let c = chars[j];
+                match c {
+                    'i' => initial_only = true,
+                    't' => {
+                        let rest: String = chars[j + 1..].iter().collect();
+                        let v = if !rest.is_empty() {
+                            rest
+                        } else {
+                            i += 1;
+                            if i >= args.len() {
+                                eprintln!("{}: option requires an argument -- 't'", prog);
+                                usage_err(&prog);
+                            }
+                            args[i].clone()
+                        };
+                        if let Err(e) = stops.parse(&v) {
+                            tab_err(&prog, &e);
+                        }
+                        j = chars.len();
+                        continue;
+                    }
+                    '0'..='9' => {
+                        // optarg = rest of this arg, or the single digit
+                        let rest: String = chars[j + 1..].iter().collect();
+                        let spec = if rest.is_empty() {
+                            c.to_string()
+                        } else {
+                            format!("{}{}", c, rest)
+                        };
+                        if let Err(e) = stops.parse(&spec) {
+                            tab_err(&prog, &e);
+                        }
+                        j = chars.len();
+                        continue;
+                    }
+                    _ => {
+                        eprintln!("{}: invalid option -- '{}'", prog, c);
+                        usage_err(&prog);
+                    }
+                }
+                j += 1;
+            }
+        }
+        i += 1;
     }
-    println!("SigmaOS-expand: ok");
+
+    if let Err(e) = stops.finalize() {
+        tab_err(&prog, &e);
+    }
+
+    // Read all inputs; GNU streams them as one continuous byte stream
+    // (a file without trailing newline continues into the next).
+    let mut input = Vec::new();
+    let mut ok = true;
+    let mut out = io::stdout().lock();
+    enum FErr {
+        Open(String),
+        Read(String),
+    }
+    let read_one = |f: &str, input: &mut Vec<u8>| -> Result<(), FErr> {
+        if f == "-" {
+            let mut buf = Vec::new();
+            io::stdin()
+                .read_to_end(&mut buf)
+                .map(|_| ())
+                .map_err(|e| FErr::Read(io_errmsg(&e)))?;
+            input.extend_from_slice(&buf);
+            Ok(())
+        } else {
+            let mut fh = fs::File::open(f).map_err(|e| FErr::Open(io_errmsg(&e)))?;
+            fh.read_to_end(input)
+                .map(|_| ())
+                .map_err(|e| FErr::Read(io_errmsg(&e)))
+        }
+    };
+    if files.is_empty() {
+        if let Err(e) = read_one("-", &mut input) {
+            match e {
+                FErr::Read(m) => {
+                    eprintln!("{}: -: read error: {}", prog, m);
+                }
+                FErr::Open(m) => {
+                    eprintln!("{}: cannot open '-' for reading: {}", prog, m);
+                }
+            }
+            std::process::exit(1);
+        }
+    } else {
+        for f in &files {
+            if let Err(e) = read_one(f, &mut input) {
+                match e {
+                    FErr::Open(m) => {
+                        eprintln!("{}: cannot open '{}' for reading: {}", prog, f, m);
+                    }
+                    FErr::Read(m) => {
+                        eprintln!("{}: {}: {}", prog, f, m);
+                    }
+                }
+                ok = false;
+            }
+        }
+    }
+    match expand(&input, &stops, initial_only) {
+        Ok(o) => {
+            let _ = out.write_all(&o);
+        }
+        Err(e) => {
+            eprintln!("{}: {}", prog, e);
+            std::process::exit(1);
+        }
+    }
+    std::process::exit(if ok { 0 } else { 1 });
 }
