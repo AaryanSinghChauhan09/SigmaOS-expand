@@ -7,11 +7,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 ## Current working status
 
 - **Component:** SigmaOS-expand
-- **Description:** SigmaOS SigmaOS-expand component
-- **Implementation:** Rust crate — 2 source file(s), ~484 LOC
-- **Language:** rust · **Maturity:** Scaffold
+- **Description:** Convert tabs to spaces with configurable tab stops (GNU expand-compatible)
+- **Implementation:** Rust crate — 2 source file(s), ~499 LOC
+- **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 2
-- **Last commit:** chore: scaffold SigmaOS-expand component (2026-12-09)
+- **Last commit:** feat: implement GNU expand-compatible tab expander (2026-12-10)
 - **Working tree:** clean
 
 ## Connection status
@@ -20,12 +20,13 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Unpushed commits:** 0
 - **Registry:** declared in COMPONENTS.toml
 - **Interconnect:** **MISSING** `tools-sigmaos.sh`
-- **Provides:** component
+- **Provides:** expand, tab-expansion
 - **Depends on:** —
 
 ## AI agent rules for future development
 
-Inspired by: SigmaOS fleet conventions (distro-grade engineering discipline)
+SigmaOS engineering baseline: SigmaOS engineering conventions.
+
 Fleet-wide rules (apply to every change in this repo):
 
 - SigmaOS-native code and docs only — no upstream project references;
