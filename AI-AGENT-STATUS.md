@@ -10,9 +10,9 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Description:** Convert tabs to spaces with configurable tab stops (GNU expand-compatible)
 - **Implementation:** Rust crate — 2 source file(s), ~499 LOC
 - **Language:** rust · **Maturity:** Implemented
-- **Tests:** `tests/` present · **CI workflows:** 2
-- **Last commit:** feat: implement GNU expand-compatible tab expander (2026-12-10)
-- **Working tree:** 3 uncommitted change(s)
+- **Tests:** `tests/` present · **CI workflows:** 3
+- **Last commit:** docs: add current working and connection status (2026-12-12)
+- **Working tree:** clean
 
 ## Connection status
 
