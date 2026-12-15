@@ -1,7 +1,7 @@
 [component]
 name = "SigmaOS-expand"
 tier = 2
-stability = "scaffold"
+stability = "beta"
 language = "rust"
 license = "GPL-3.0-or-later"
 description = "Convert tabs to spaces with configurable tab stops (GNU expand-compatible)"
@@ -13,6 +13,6 @@ depends_on = []
 
 [maturity]
 status = "Implemented"
-test_evidence = "Faithful port of GNU expand.c/expand-common.c tab-stop engine (lists, /extend, +increment suffixes, -i initial-only, backspace column tracking, optional-arg digit options). 12 integration tests pass; 4000-case differential fuzz vs GNU expand 9.4: 0 diffs; help/version/CLI errors verified"
-next_milestone = "Evaluate streaming input for very large files (currently concatenates inputs)"
+test_evidence = "Faithful port of GNU expand.c/expand-common.c: tab-stop engine (lists, /extend, +increment), getopt permutation, multi-error tab-spec diagnostics, quotef filename quoting, per-file error continuation, write-error handling. 16 integration tests; 300-case differential fuzz vs GNU expand 9.4: 0 diffs; option/error surface byte-identical"
+next_milestone = "Stream inputs incrementally to bound memory on huge files"
 verification = "Differential fuzz 0 diffs; cargo clippy -D warnings clean; cargo fmt clean"

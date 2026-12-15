@@ -95,12 +95,72 @@ fn missing_file_error() {
         .output()
         .unwrap();
     assert_eq!(o.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&o.stderr).contains("cannot open"));
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("/nonexistent-expand-file: No such file or directory"));
 }
 
 #[test]
 fn version_flag() {
     let (o, _, rc) = expand(&["--version"], b"");
     assert_eq!(rc, 0);
-    assert!(o.starts_with(b"expand (GNU coreutils)"));
+    assert!(o.starts_with(b"expand from SigmaOS"));
+}
+
+#[test]
+fn options_after_operands_are_permuted() {
+    // Arrange — GNU getopt permutes: -t applies even after the file arg
+    let dir = std::env::temp_dir().join(format!("expand-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = dir.join("in.txt");
+    std::fs::write(&f, b"a\tb\tc\n").unwrap();
+
+    // Act
+    let o = Command::new(env!("CARGO_BIN_EXE_expand"))
+        .arg(&f)
+        .args(["-t", "4"])
+        .output()
+        .unwrap();
+
+    // Assert
+    assert_eq!(o.status.code(), Some(0));
+    assert_eq!(o.stdout, b"a   b   c\n");
+}
+
+#[test]
+fn tab_spec_reports_multiple_errors() {
+    // Arrange — '/' after digits does not abort the scan
+    let (_, err, rc) = expand(&["-t", "1/2/3"], b"");
+
+    // Assert
+    assert_eq!(rc, 1);
+    assert!(err.contains("specifier not at start of number: ‘/2/3’"));
+    assert!(err.contains("specifier not at start of number: ‘/3’"));
+}
+
+#[test]
+fn file_error_continues_and_quotes_names() {
+    // Arrange
+    let dir = std::env::temp_dir().join(format!("expand-test2-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let good = dir.join("good.txt");
+    std::fs::write(&good, b"a\tb\n").unwrap();
+
+    // Act
+    let o = Command::new(env!("CARGO_BIN_EXE_expand"))
+        .args(["no such file", &good.to_string_lossy()])
+        .output()
+        .unwrap();
+
+    // Assert — error for the bad name, output for the good one, rc 1
+    assert_eq!(o.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("'no such file': No such file or directory"));
+    assert_eq!(o.stdout, b"a       b\n");
+}
+
+#[test]
+fn unrecognized_long_option_quotes_name() {
+    let (_, err, rc) = expand(&["--bogus"], b"");
+    assert_eq!(rc, 1);
+    assert!(err.contains("unrecognized option '--bogus'"));
 }

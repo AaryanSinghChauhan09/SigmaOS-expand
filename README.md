@@ -1,12 +1,32 @@
-# SigmaOS-expand
+# expand
 
-SigmaOS SigmaOS-expand component
+Convert tabs in each FILE to spaces, writing to standard output
+(expand(1)-compatible).
 
-- **Category:** System Services
+- **Category:** system
 - **Engine:** expand
 - **Tier:** 2
 - **Language:** Rust
-- **Provides:** component
+- **Provides:** expand, tab-expansion
+
+## Usage
+
+```sh
+expand [OPTION]... [FILE]...
+```
+
+Options:
+
+- `-i, --initial` — do not convert tabs after non blanks
+- `-t, --tabs=N` — have tabs N characters apart, not 8
+- `-t, --tabs=LIST` — comma separated list of tab positions; the last
+  position may be prefixed with `/` (tab size after the last stop) or
+  `+` (increment aligned to the last stop)
+- `--help`, `--version`
+
+With no FILE, or when FILE is `-`, read standard input. Options may
+appear after operands (getopt permutation). Output and diagnostics are
+byte-identical to the reference implementation where applicable.
 
 Part of the [SigmaOS](https://github.com/AaryanSinghChauhan09/SigmaOS)
 multi-repository component ecosystem.
@@ -16,6 +36,8 @@ multi-repository component ecosystem.
 ```sh
 cargo build
 cargo test
+cargo clippy -- -D warnings
+cargo fmt --check
 ```
 
 ## Contract
