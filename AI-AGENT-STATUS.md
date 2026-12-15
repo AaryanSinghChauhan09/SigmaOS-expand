@@ -8,10 +8,10 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-expand
 - **Description:** Convert tabs to spaces with configurable tab stops (GNU expand-compatible)
-- **Implementation:** Rust crate — 2 source file(s), ~499 LOC
+- **Implementation:** Rust crate — 2 source file(s), ~672 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 3
-- **Last commit:** docs: add current working and connection status (2026-12-12)
+- **Last commit:** feat: expand(1) parity — getopt permutation, quotef, multi-error tab specs (2026-12-15)
 - **Working tree:** clean
 
 ## Connection status
