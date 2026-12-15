@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+use std::io::Write;
 use std::process::Command;
 
 fn expand(args: &[&str], input: &[u8]) -> (Vec<u8>, String, i32) {
@@ -163,4 +164,176 @@ fn unrecognized_long_option_quotes_name() {
     let (_, err, rc) = expand(&["--bogus"], b"");
     assert_eq!(rc, 1);
     assert!(err.contains("unrecognized option '--bogus'"));
+}
+
+// ---------------------------------------------------------------------------
+// Binary-level differential tests vs GNU expand
+// ---------------------------------------------------------------------------
+
+fn expand_shim_dir(gnu: bool) -> std::path::PathBuf {
+    static OURS: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    static GNU: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    let slot = if gnu { &GNU } else { &OURS };
+    slot.get_or_init(|| {
+        let tag = if gnu { "gnu" } else { "sigmaos" };
+        let dir =
+            std::env::temp_dir().join(format!("sigmaos-expand-{tag}-shim-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let link = dir.join("expand");
+        let _ = std::fs::remove_file(&link);
+        let target = if gnu {
+            "/usr/bin/expand"
+        } else {
+            env!("CARGO_BIN_EXE_expand")
+        };
+        std::os::unix::fs::symlink(target, &link).unwrap();
+        dir
+    })
+    .clone()
+}
+
+fn run_expand(
+    shim: &std::path::Path,
+    args: &[&str],
+    input: &[u8],
+) -> (Option<i32>, Vec<u8>, Vec<u8>) {
+    let mut child = Command::new("expand")
+        .args(args)
+        .current_dir("/tmp")
+        .env("PATH", format!("{}:/usr/bin:/bin", shim.display()))
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(input).unwrap();
+    let out = child.wait_with_output().unwrap();
+    (out.status.code(), out.stdout, out.stderr)
+}
+
+#[test]
+fn binary_matches_gnu_matrix() {
+    let inputs: &[&[u8]] = &[
+        b"",
+        b"a\tb\n",
+        b"\ta\tb\n",
+        b"a\tb\tc\td\te\tf\tg\n",
+        b"no newline\tat end",
+        b"a\x08b\tc\n",
+        b"x",
+        &[b'x'; 100],
+        b"a b\tc\td\n",
+        b"\t\t\tdeep\n",
+        b"line1\nline2\tX\n",
+        b" \t \t x\n",
+    ];
+    let cases: &[&[&str]] = &[
+        &[],
+        &["-t", "4"],
+        &["-t4"],
+        &["-4"],
+        &["-12"],
+        &["-t", "1,5,9"],
+        &["-t", "4,/8"],
+        &["-t", "4,+3"],
+        &["-t", "/8"],
+        &["-t", "+4"],
+        &["-t", "0"],
+        &["-t", "3,3"],
+        &["-t", "5,2"],
+        &["-t", "1/2"],
+        &["-t", "1/2/3"],
+        &["-t", "x"],
+        &["-t", "12x"],
+        &["-t", "99999999999999999999"],
+        &["-t", "1,,2"],
+        &["-t", ","],
+        &["-t", " "],
+        &["-i"],
+        &["-it", "4"],
+        &["-i", "-t", "3"],
+        &["--tabs=4"],
+        &["--tabs", "4,8"],
+        &["--initial"],
+        &["--t", "5"],
+        &["--i"],
+        &["--help"],
+        &["--version"],
+        &["--bogus"],
+        &["-x"],
+        &["-t"],
+        &["--tabs"],
+        &["--tabs="],
+        &["-t-5"],
+        &["-t", "+"],
+        &["-t", "/"],
+        &["-t", "1,+"],
+        &["-t", "1,/"],
+        &["-t", "2,+,4"],
+        &["-t", "2,/,4"],
+        &["-w"],
+        &["-it"],
+        &["-ti"],
+        &["-"],
+        &["--", "-"],
+        &["-t4", "-"],
+        &["-4", "-i"],
+        &["-t65536"],
+    ];
+    for args in cases {
+        for inp in inputs {
+            let gnu = run_expand(&expand_shim_dir(true), args, inp);
+            let ours = run_expand(&expand_shim_dir(false), args, inp);
+            assert_eq!(
+                ours,
+                gnu,
+                "expand {args:?} on {:?} differs\ngnu: {:?}\nours: {:?}",
+                String::from_utf8_lossy(&inp[..inp.len().min(40)]),
+                gnu,
+                ours
+            );
+        }
+    }
+
+    // file operands: continuous stream across boundaries
+    let base = std::env::temp_dir().join(format!("sigmaos-expand-test-{}", std::process::id()));
+    std::fs::create_dir_all(&base).unwrap();
+    std::fs::write(base.join("a"), b"aaa\tbbb").unwrap(); // no trailing NL
+    std::fs::write(base.join("b"), b"ccc\tddd\n").unwrap();
+    for args in [
+        &["a", "b"][..],
+        &["-t4", "a", "b"][..],
+        &["a", "-t4", "b"][..],
+        &["nofile", "a"][..],
+        &["a", "nofile", "b"][..],
+        &["-", "a"][..],
+        &["a", "-", "b"][..],
+        &["--", "-t4"][..],
+        &["-i", "a", "b"][..],
+    ] {
+        let gnu = run_expand_cwd(&expand_shim_dir(true), args, &base, b"STDIN\tIN\n");
+        let ours = run_expand_cwd(&expand_shim_dir(false), args, &base, b"STDIN\tIN\n");
+        assert_eq!(ours, gnu, "file-operand case {args:?}");
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+fn run_expand_cwd(
+    shim: &std::path::Path,
+    args: &[&str],
+    cwd: &std::path::Path,
+    input: &[u8],
+) -> (Option<i32>, Vec<u8>, Vec<u8>) {
+    let mut child = Command::new("expand")
+        .args(args)
+        .current_dir(cwd)
+        .env("PATH", format!("{}:/usr/bin:/bin", shim.display()))
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(input).unwrap();
+    let out = child.wait_with_output().unwrap();
+    (out.status.code(), out.stdout, out.stderr)
 }
