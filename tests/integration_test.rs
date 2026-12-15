@@ -103,7 +103,7 @@ fn missing_file_error() {
 fn version_flag() {
     let (o, _, rc) = expand(&["--version"], b"");
     assert_eq!(rc, 0);
-    assert!(o.starts_with(b"expand from SigmaOS"));
+    assert!(o.starts_with(b"expand (GNU coreutils) 9.4"));
 }
 
 #[test]
