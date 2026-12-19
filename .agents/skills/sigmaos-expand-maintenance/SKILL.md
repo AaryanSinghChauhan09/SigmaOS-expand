@@ -1,6 +1,6 @@
 ---
 name: sigmaos-expand-maintenance
-description: Maintain SigmaOS-expand (system): Convert tabs to spaces with configurable tab stops (GNU expand-compatible)
+description: "Maintain SigmaOS-expand (system): Convert tabs to spaces with configurable tab stops (GNU expand-compatible)"
 ---
 
 # SigmaOS-expand Maintenance & Parity Skill
