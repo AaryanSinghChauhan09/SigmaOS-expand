@@ -7,7 +7,7 @@ Convert tabs in each FILE to spaces, writing to standard output
 - **Engine:** expand
 - **Tier:** 2
 - **Language:** Rust
-- **Provides:** expand, tab-expansion
+- **Provides:** `expand`, `tab-expansion`
 
 ## Usage
 
