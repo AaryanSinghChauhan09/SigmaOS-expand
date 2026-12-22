@@ -6,7 +6,7 @@ Convert tabs to spaces with configurable tab stops (GNU expand-compatible)
 
 SigmaOS-expand is a SigmaOS component. **Language:** rust · **Tier:** 2 · **Stability:** beta
 
-**Provides:** `expand` `tab-expansion`
+**Provides:** `expand`, `tab-expansion`
 
 **Depends on:** (none)
 
