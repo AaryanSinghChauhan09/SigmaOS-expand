@@ -15,7 +15,7 @@
 
 ## Contract
 
-- Provides:  expand  tab-expansion
+- Provides:  `expand`, `tab-expansion`
 - Depends on:  
 - Interconnect hook: `tools-sigmaos.sh`
 
