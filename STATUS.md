@@ -30,6 +30,22 @@
 See `AGENTS.md` — it is the authoritative rule set (build/test gates, no-unsafe, AAA tests,
 GPL-3.0-or-later, SigmaOS identity, no upstream references, fail-fast, secure defaults).
 
+## Debian-Track Readiness (Debian/Mint-style stability)
+
+`sigmaos-expand` converts tabs used by Debian-track text/formatting flows:
+
+- [ ] Signed `.deb` publish into `trixie-sigmaos` via `SigmaOS-pkgs-deb/scripts/publish-deb.sh` (maintainer GPG key `SIGMAOS_DEB_SIGN_KEY` from CI secrets).
+- [ ] Repo served over HTTPS at `SIGMAOS_DEB_REPO_URL`; referenced when building the Debian live image.
+- [ ] Installed-system verification on clean trixie: `apt install sigmaos-expand`; `piuparts` install/upgrade and `autopkgtest` smoke green in CI.
+- [ ] expand output byte-identical to Debian `coreutils` expand on trixie (tab stops, -i/-t, exit codes).
+
+## Maintenance & R&D (Debian-like stability)
+
+- Track Debian `coreutils` stable releases and backport safe tab-expansion semantics compatible with SigmaOS identity.
+- Maintain a compatibility matrix: every expand flag vs. Debian reference behavior, with exit-code fidelity notes.
+- Regression watch: run expand tests on every Debian point release in CI; record results in `wiki/Regression-matrix.md`.
+- Research: reproducible expand output for deterministic text-formatting fixtures.
+
 <!-- sigmaos-whats-next:begin -->
 
 ## What's next
