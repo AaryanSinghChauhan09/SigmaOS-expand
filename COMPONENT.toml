@@ -8,7 +8,7 @@ description = "Convert tabs to spaces with configurable tab stops (GNU expand-co
 upstream = []
 
 [contract]
-provides = ["expand", "tab-expansion"]
+provides = ["expand", "sigmaos-expand", "tab-expansion"]
 depends_on = []
 
 [maturity]
