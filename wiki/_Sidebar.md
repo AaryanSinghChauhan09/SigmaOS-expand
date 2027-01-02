@@ -1,6 +1,7 @@
 ## SigmaOS-expand
 
 - [Home](Home.md)
+- [Development-Plan](Development-Plan.md) — SigmaOS-expand — Development Plan
 - [expand_Wiki](expand_Wiki.md) — SigmaOS-expand Component Wiki
 
 ## Fleet
